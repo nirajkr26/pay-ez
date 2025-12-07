@@ -14,7 +14,8 @@ app.use(express.json())
 
 app.use("/api/v1", router)
 
-const MongoURI: any = process.env.MONGO_URI
+const MongoURI= process.env.MONGO_URI!
+
 mongoose.connect(MongoURI).then(() => {
     app.listen(3000, () => console.log("server running on port 3000"))
 }).catch((err) => console.error(err.message))

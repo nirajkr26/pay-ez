@@ -3,7 +3,8 @@ import { signInSchema, signUpSchema } from "./validation.js"
 
 import argon2 from "argon2"
 import { User, type userType } from "./db.js"
-import type { Document } from "mongoose"
+import jwt from "jsonwebtoken"
+import { ZodError } from "zod"
 
 const userRouter = express.Router()
 
@@ -20,12 +21,22 @@ userRouter.post("/signup", async (req, res) => {
         data.password = hashedPassword
 
         const user = await User.create(data as userType);
+        const token = jwt.sign({ userId: user._id }, process.env.JWT_SECRET!, {
+            expiresIn: "12h"
+        })
 
-        return res.json({ message: "Signup successfull" })
+        return res.json({
+            message: "Signup successfull",
+            token
+        })
 
     } catch (err: any) {
-        return res.status(400).json({ message: err.message })
-    }
+        let errorMessage = err.message;
+        if (err instanceof ZodError) {
+            errorMessage = err.issues[0]?.message ?? "validation failed"
+        }
+        return res.status(400).json({ message: errorMessage })
+      }
 })
 
 userRouter.post("/signin", async (req, res) => {
@@ -40,9 +51,22 @@ userRouter.post("/signin", async (req, res) => {
 
         if (!isValid) return res.status(400).json({ message: "Invalid Credentials" })
 
-        return res.json({ message: "Sign In Successful" })
+        const token = jwt.sign({ userId: user._id }, process.env.JWT_SECRET!, {
+            expiresIn: '12h'
+        })
+
+        res.setHeader("Authorization", token)
+
+        return res.json({
+            message: "Sign In Successful",
+            token
+        })
     } catch (err: any) {
-        return res.status(400).json({ message: err.message })
+        let errorMessage = err.message;
+        if (err instanceof ZodError) {
+            errorMessage = err.issues[0]?.message ?? "validation failed"
+        }
+        return res.status(400).json({ message: errorMessage })
     }
 })
 
