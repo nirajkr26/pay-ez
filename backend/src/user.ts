@@ -1,10 +1,12 @@
 import express from "express"
-import { signInSchema, signUpSchema } from "./validation.js"
+import { signInSchema, signUpSchema, updateSchema } from "./validation.js"
 
 import argon2 from "argon2"
 import { User, type userType } from "./db.js"
 import jwt from "jsonwebtoken"
 import { ZodError } from "zod"
+import { userMiddleware } from "./middleware.js"
+import mongoose from "mongoose"
 
 const userRouter = express.Router()
 
@@ -25,6 +27,7 @@ userRouter.post("/signup", async (req, res) => {
             expiresIn: "12h"
         })
 
+        res.setHeader("Authorization", "Bearer " + token)
         return res.json({
             message: "Signup successfull",
             token
@@ -36,7 +39,7 @@ userRouter.post("/signup", async (req, res) => {
             errorMessage = err.issues[0]?.message ?? "validation failed"
         }
         return res.status(400).json({ message: errorMessage })
-      }
+    }
 })
 
 userRouter.post("/signin", async (req, res) => {
@@ -55,7 +58,8 @@ userRouter.post("/signin", async (req, res) => {
             expiresIn: '12h'
         })
 
-        res.setHeader("Authorization", token)
+
+        res.setHeader("Authorization", "Bearer " + token)
 
         return res.json({
             message: "Sign In Successful",
@@ -70,11 +74,54 @@ userRouter.post("/signin", async (req, res) => {
     }
 })
 
-userRouter.post("/update", async (req, res) => {
+userRouter.put("/update", userMiddleware, async (req, res) => {
     try {
+        const data = updateSchema.parse(req.body)
 
-    } catch (err) {
+        if (data.password) {
+            const hashedPassword = await argon2.hash(data.password)
+            data.password = hashedPassword;
+        }
 
+        const updatedUser = await User.findByIdAndUpdate(req.userId, data, { new: true })
+
+        if (!updatedUser) {
+            return res.status(404).json({ message: "User not found" })
+        }
+
+        res.json({ message: "Updated successfully" })
+    } catch (err: any) {
+        let errorMessage = err.message;
+        if (err instanceof ZodError) {
+            errorMessage = err.issues[0]?.message ?? "validation failed"
+        }
+        return res.status(400).json({ message: errorMessage })
+    }
+})
+
+userRouter.get("/bulk", userMiddleware, async (req, res) => {
+    try {
+        const filter = (req.query.filter as string)?.trim() || "";
+
+        const currentUserId = new mongoose.Types.ObjectId(req.userId)
+        
+        const users = await User.find({
+            $and: [
+                { _id: { $ne: currentUserId } },
+                {
+                    $or: [
+                        { firstName: { "$regex": filter, "$options": "i" } },
+                        { lastName: { "$regex": filter, "$options": "i" } }
+                    ]
+                }
+            ]
+        }).select("_id email firstName lastName")
+
+        res.json({
+            users: users
+        })
+    } catch (err: any) {
+        res.status(400).json({ message: err.message })
     }
 })
 

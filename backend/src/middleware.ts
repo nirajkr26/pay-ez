@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from "express"
-import jwt from "jsonwebtoken"
+import jwt, { type JwtPayload } from "jsonwebtoken"
 
 
 declare global {
@@ -12,17 +12,20 @@ declare global {
 
 export const userMiddleware = (req: Request, res: Response, next: NextFunction) => {
 
-    const header = req.headers["authorization"]
+    const header = req.headers.authorization;
 
-    if (!header) {
+    if (!header || !header.startsWith("Bearer ")) {
         return res.status(401).json({ message: "Authorization header is missing" })
     }
 
+    const token = header.split(" ")[1]
     try {
-        const decoded = jwt.verify(header, process.env.JWT_SECRET!) as { userId: string }
+        if (!token) return res.status(401).json({ message: "token missing" })
 
-        if(decoded){
-            req.userId  = decoded.userId
+        const decoded = jwt.verify(token, process.env.JWT_SECRET as string) as { userId: string }
+
+        if (decoded) {
+            req.userId = decoded.userId
         }
 
         next()
