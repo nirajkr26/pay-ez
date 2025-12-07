@@ -10,7 +10,7 @@ declare global {
     }
 }
 
-export const userMiddleware = (req: Request, res: Response, next: NextFunction) => {
+export const authMiddleware = (req: Request, res: Response, next: NextFunction) => {
 
     const header = req.headers.authorization;
 

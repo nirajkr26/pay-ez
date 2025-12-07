@@ -1,11 +1,10 @@
 import express from "express"
 import { signInSchema, signUpSchema, updateSchema } from "./validation.js"
-
 import argon2 from "argon2"
-import { User, type userType } from "./db.js"
+import { Account, User, type userType } from "./db.js"
 import jwt from "jsonwebtoken"
 import { ZodError } from "zod"
-import { userMiddleware } from "./middleware.js"
+import { authMiddleware } from "./middleware.js"
 import mongoose from "mongoose"
 
 const userRouter = express.Router()
@@ -23,6 +22,12 @@ userRouter.post("/signup", async (req, res) => {
         data.password = hashedPassword
 
         const user = await User.create(data as userType);
+
+        const account = await Account.create({
+            userId: user._id,
+            balance: 1 + Math.random() * 10000
+        })
+
         const token = jwt.sign({ userId: user._id }, process.env.JWT_SECRET!, {
             expiresIn: "12h"
         })
@@ -74,7 +79,7 @@ userRouter.post("/signin", async (req, res) => {
     }
 })
 
-userRouter.put("/update", userMiddleware, async (req, res) => {
+userRouter.put("/update", authMiddleware, async (req, res) => {
     try {
         const data = updateSchema.parse(req.body)
 
@@ -99,12 +104,12 @@ userRouter.put("/update", userMiddleware, async (req, res) => {
     }
 })
 
-userRouter.get("/bulk", userMiddleware, async (req, res) => {
+userRouter.get("/bulk", authMiddleware, async (req, res) => {
     try {
         const filter = (req.query.filter as string)?.trim() || "";
 
         const currentUserId = new mongoose.Types.ObjectId(req.userId)
-        
+
         const users = await User.find({
             $and: [
                 { _id: { $ne: currentUserId } },
@@ -126,3 +131,4 @@ userRouter.get("/bulk", userMiddleware, async (req, res) => {
 })
 
 export default userRouter
+
