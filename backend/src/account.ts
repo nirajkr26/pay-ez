@@ -12,7 +12,6 @@ accountRouter.get("/balance", authMiddleware, async (req, res) => {
         const account = await Account.findOne({
             userId
         })
-
         res.json({ balance: account?.balance })
 
     } catch (err: any) {
@@ -21,17 +20,18 @@ accountRouter.get("/balance", authMiddleware, async (req, res) => {
 })
 
 accountRouter.post("/transfer", authMiddleware, async (req, res) => {
+    const session = await mongoose.startSession()
     try {
 
-        const { amount, toUserId } = req.body
+        const { amount, toUser } = req.body
 
         if (amount < 0) return res.json({ message: "Amount should be greater than 0" })
 
-        const session = await mongoose.startSession()
 
         session.startTransaction();
 
         const fromUserId = new mongoose.Types.ObjectId(req.userId)
+        const toUserId = new mongoose.Types.ObjectId(toUser)
 
         const account = await Account.findOne({
             userId: fromUserId
@@ -63,6 +63,8 @@ accountRouter.post("/transfer", authMiddleware, async (req, res) => {
 
     } catch (err: any) {
         res.status(401).json({ message: err.message })
+    }finally{
+        session.endSession()
     }
 })
 
